@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>绿采标研 - 采购降碳计算原型</title>
+    <!-- 引入免费的 UI 工具（就像买现成的家具） -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+</head>
+<body class="bg-gray-50">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        function App() {
+            // 状态管理：记住你输入的数据
+            const [url, setUrl] = useState('');
+            const [key, setKey] = useState('');
+            const [power, setPower] = useState(1000);
+            const [fuelRate, setFuelRate] = useState(205);
+            const [saving, setSaving] = useState(0);
+            const [isSaving, setIsSaving] = useState(false);
+
+            // 计算逻辑：当数字变动时，自动计算
+            useEffect(() => {
+                const res = (205 - fuelRate) * power * 2000 * 3.15 / 1000;
+                setSaving(res > 0 ? res.toFixed(2) : 0);
+            }, [power, fuelRate]);
+
+            // 保存到 Supabase 数据库
+            const handleSave = async () => {
+                if (!url || !key) return alert("请先填写下方的 Supabase 连接信息");
+                setIsSaving(true);
+                const supabaseClient = supabase.createClient(url, key);
+                const { error } = await supabaseClient
+                    .from('diesel_generators')
+                    .insert([{ company_name: '试点单位', power_kw: power, fuel_rate: fuelRate, carbon_reduction: saving }]);
+                
+                setIsSaving(false);
+                if (error) alert("保存失败: " + error.message);
+                else alert("✅ 数据已成功同步到云端数据库！");
+            };
+
+            return (
+                <div className="max-w-md mx-auto py-10 px-4">
+                    <div className="bg-white rounded-3xl shadow-xl overflow-hidden border border-gray-100">
+                        <div className="bg-green-600 p-6 text-white text-center">
+                            <h1 className="text-xl font-bold">绿采标研 · 降碳核算</h1>
+                            <p className="text-green-100 text-sm">采购端实时核算原型</p>
+                        </div>
+                        
+                        <div className="p-6 space-y-6">
+                            {/* 输入区 */}
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-2">额定功率 (kW)</label>
+                                <input type="number" value={power} onChange={e => setPower(e.target.value)} className="w-full p-3 border rounded-xl outline-none focus:ring-2 focus:ring-green-500" />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-2">燃油消耗率 (g/kWh)</label>
+                                <input type="number" value={fuelRate} onChange={e => setFuelRate(e.target.value)} className="w-full p-3 border rounded-xl outline-none focus:ring-2 focus:ring-green-500" />
+                            </div>
+
+                            {/* 结果展示 */}
+                            <div className="bg-green-50 p-4 rounded-2xl border border-green-100 text-center">
+                                <div className="text-sm text-green-700 font-medium">预计年度减碳量</div>
+                                <div className="text-3xl font-black text-green-600 my-1">{saving} <span className="text-sm font-normal text-gray-400">kg</span></div>
+                            </div>
+
+                            <button onClick={handleSave} disabled={isSaving} className="w-full bg-slate-800 text-white py-4 rounded-2xl font-bold hover:bg-slate-900 transition active:scale-95">
+                                {isSaving ? "发送中..." : "保存结果到云端"}
+                            </button>
+                        </div>
+
+                        {/* 管理员配置区 */}
+                        <div className="p-6 bg-gray-50 border-t">
+                            <p className="text-[10px] text-gray-400 uppercase font-bold mb-3">连接你的云端记事本 (Supabase)</p>
+                            <input placeholder="Project URL" className="w-full p-2 text-xs border rounded mb-2" onChange={e => setUrl(e.target.value)} />
+                            <input placeholder="Anon Key" className="w-full p-2 text-xs border rounded" onChange={e => setKey(e.target.value)} />
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
