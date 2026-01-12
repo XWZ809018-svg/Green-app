@@ -2,92 +2,213 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <title>绿采标研 - 采购降碳计算原型</title>
-    <!-- 引入免费的 UI 工具（就像买现成的家具） -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>绿采标研 | 降碳绩效管理平台 V1.0</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
-    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
-    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
     <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap');
+        
+        body {
+            background-color: #0a0a0a;
+            color: #e0e0e0;
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background-image: radial-gradient(#1a1a1a 1px, transparent 1px);
+            background-size: 30px 30px; /* 工业网格线 */
+        }
+
+        .tech-card {
+            background: rgba(26, 26, 26, 0.8);
+            border: 1px solid #333;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+            backdrop-filter: blur(10px);
+        }
+
+        .neon-border-green { border-left: 4px solid #2ecc71; }
+        .neon-text-green { color: #2ecc71; text-shadow: 0 0 10px rgba(46, 204, 113, 0.5); }
+        
+        .data-font { font-family: 'JetBrains Mono', monospace; }
+
+        /* 模拟扫描线效果 */
+        .scanline {
+            width: 100%;
+            height: 2px;
+            background: rgba(46, 204, 113, 0.1);
+            position: absolute;
+            animation: scan 4s linear infinite;
+        }
+        @keyframes scan {
+            0% { top: 0; }
+            100% { top: 100%; }
+        }
+    </style>
 </head>
-<body class="bg-gray-50">
-    <div id="root"></div>
+<body class="p-4 md:p-8">
+    <div class="scanline"></div>
 
-    <script type="text/babel">
-        const { useState, useEffect } = React;
+    <!-- 顶部导航栏 -->
+    <nav class="flex justify-between items-center mb-10 border-b border-gray-800 pb-4">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 bg-green-500 rounded-sm flex items-center justify-center font-bold text-black">G</div>
+            <div>
+                <h1 class="text-xl font-bold tracking-tighter">绿采标研 <span class="text-xs bg-green-900 text-green-400 px-2 py-0.5 rounded ml-2">PRD V1.0</span></h1>
+                <p class="text-[10px] text-gray-500 uppercase tracking-widest">Carbon Decarbonization Management System</p>
+            </div>
+        </div>
+        <div class="flex gap-6 text-sm">
+            <button onclick="switchTab('dashboard')" class="hover:text-green-400 transition">工作台</button>
+            <button onclick="switchTab('input')" class="hover:text-green-400 transition">数据采集</button>
+            <button onclick="switchTab('cert')" class="hover:text-green-400 transition">证书库</button>
+        </div>
+    </nav>
 
-        function App() {
-            // 状态管理：记住你输入的数据
-            const [url, setUrl] = useState('');
-            const [key, setKey] = useState('');
-            const [power, setPower] = useState(1000);
-            const [fuelRate, setFuelRate] = useState(205);
-            const [saving, setSaving] = useState(0);
-            const [isSaving, setIsSaving] = useState(false);
+    <!-- 主容器 -->
+    <main class="max-w-6xl mx-auto">
+        
+        <!-- 标签页 1：工作台 (Dashboard) -->
+        <div id="tab-dashboard" class="grid grid-cols-1 md:grid-cols-3 gap-6 animate__animated animate__fadeIn">
+            <div class="tech-card p-6 neon-border-green">
+                <p class="text-xs text-gray-500 mb-1">本月核算总量 (tCO2e)</p>
+                <h2 class="text-4xl font-bold data-font neon-text-green" id="total-carbon">1,284.52</h2>
+            </div>
+            <div class="tech-card p-6 border-l-4 border-blue-500">
+                <p class="text-xs text-gray-500 mb-1">行业能效水平比对</p>
+                <h2 class="text-4xl font-bold data-font text-blue-400">+15.2%</h2>
+            </div>
+            <div class="tech-card p-6 border-l-4 border-orange-500">
+                <p class="text-xs text-gray-500 mb-1">待审批单据</p>
+                <h2 class="text-4xl font-bold data-font text-orange-500">03</h2>
+            </div>
+        </div>
 
-            // 计算逻辑：当数字变动时，自动计算
-            useEffect(() => {
-                const res = (205 - fuelRate) * power * 2000 * 3.15 / 1000;
-                setSaving(res > 0 ? res.toFixed(2) : 0);
-            }, [power, fuelRate]);
-
-            // 保存到 Supabase 数据库
-            const handleSave = async () => {
-                if (!url || !key) return alert("请先填写下方的 Supabase 连接信息");
-                setIsSaving(true);
-                const supabaseClient = supabase.createClient(url, key);
-                const { error } = await supabaseClient
-                    .from('diesel_generators')
-                    .insert([{ company_name: '试点单位', power_kw: power, fuel_rate: fuelRate, carbon_reduction: saving }]);
-                
-                setIsSaving(false);
-                if (error) alert("保存失败: " + error.message);
-                else alert("✅ 数据已成功同步到云端数据库！");
-            };
-
-            return (
-                <div className="max-w-md mx-auto py-10 px-4">
-                    <div className="bg-white rounded-3xl shadow-xl overflow-hidden border border-gray-100">
-                        <div className="bg-green-600 p-6 text-white text-center">
-                            <h1 className="text-xl font-bold">绿采标研 · 降碳核算</h1>
-                            <p className="text-green-100 text-sm">采购端实时核算原型</p>
+        <!-- 标签页 2：电能回收复杂计算 (Input) -->
+        <div id="tab-input" class="hidden animate__animated animate__fadeIn">
+            <div class="tech-card p-8">
+                <h3 class="text-lg mb-6 border-b border-gray-700 pb-2 flex justify-between">
+                    <span>电能回收利用核算单元 (IPMVP标准)</span>
+                    <span class="text-xs text-gray-500">单据编号: REC-2023-001</span>
+                </h3>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-xs text-gray-400 mb-1">基准工况功率 (kW)</label>
+                            <input type="number" id="p-base" placeholder="2000" class="w-full bg-black border border-gray-700 p-3 rounded text-green-400 data-font focus:border-green-500 outline-none">
                         </div>
-                        
-                        <div className="p-6 space-y-6">
-                            {/* 输入区 */}
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-2">额定功率 (kW)</label>
-                                <input type="number" value={power} onChange={e => setPower(e.target.value)} className="w-full p-3 border rounded-xl outline-none focus:ring-2 focus:ring-green-500" />
-                            </div>
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-2">燃油消耗率 (g/kWh)</label>
-                                <input type="number" value={fuelRate} onChange={e => setFuelRate(e.target.value)} className="w-full p-3 border rounded-xl outline-none focus:ring-2 focus:ring-green-500" />
-                            </div>
-
-                            {/* 结果展示 */}
-                            <div className="bg-green-50 p-4 rounded-2xl border border-green-100 text-center">
-                                <div className="text-sm text-green-700 font-medium">预计年度减碳量</div>
-                                <div className="text-3xl font-black text-green-600 my-1">{saving} <span className="text-sm font-normal text-gray-400">kg</span></div>
-                            </div>
-
-                            <button onClick={handleSave} disabled={isSaving} className="w-full bg-slate-800 text-white py-4 rounded-2xl font-bold hover:bg-slate-900 transition active:scale-95">
-                                {isSaving ? "发送中..." : "保存结果到云端"}
-                            </button>
+                        <div>
+                            <label class="block text-xs text-gray-400 mb-1">实际运行功率 (kW)</label>
+                            <input type="number" id="p-actual" placeholder="1200" class="w-full bg-black border border-gray-700 p-3 rounded text-green-400 data-font focus:border-green-500 outline-none">
                         </div>
-
-                        {/* 管理员配置区 */}
-                        <div className="p-6 bg-gray-50 border-t">
-                            <p className="text-[10px] text-gray-400 uppercase font-bold mb-3">连接你的云端记事本 (Supabase)</p>
-                            <input placeholder="Project URL" className="w-full p-2 text-xs border rounded mb-2" onChange={e => setUrl(e.target.value)} />
-                            <input placeholder="Anon Key" className="w-full p-2 text-xs border rounded" onChange={e => setKey(e.target.value)} />
+                        <div>
+                            <label class="block text-xs text-gray-400 mb-1">运行时间 (h)</label>
+                            <input type="number" id="hours" placeholder="24" class="w-full bg-black border border-gray-700 p-3 rounded text-green-400 data-font focus:border-green-500 outline-none">
+                        </div>
+                    </div>
+                    <div class="bg-black/50 p-6 border border-dashed border-gray-700 rounded relative overflow-hidden">
+                        <div class="text-center">
+                            <p class="text-xs text-gray-500 uppercase">预估节能量</p>
+                            <div class="text-5xl font-bold neon-text-green my-4 data-font" id="calc-result">0.00</div>
+                            <p class="text-xs text-gray-500">kWh (节约电能)</p>
+                            <button onclick="saveToCloud()" class="mt-8 bg-green-600 hover:bg-green-500 text-black font-bold py-3 px-8 rounded-sm transition uppercase text-sm tracking-widest">同步至云端数据库</button>
                         </div>
                     </div>
                 </div>
-            );
+            </div>
+        </div>
+
+        <!-- 标签页 3：证书中心 (Certificate) -->
+        <div id="tab-cert" class="hidden animate__animated animate__fadeIn">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="tech-card p-1">
+                    <div class="border border-gray-800 p-8 text-center relative">
+                        <div class="absolute top-4 left-4 text-[10px] text-gray-600">ID: GB-88273921</div>
+                        <h4 class="text-xl font-serif text-gray-300 mb-4">绿色采购绩效声明</h4>
+                        <p class="text-xs text-gray-500 mb-6 italic">Quantified Decarbonization Performance Certificate</p>
+                        <div class="my-6 py-4 border-y border-gray-900">
+                            <p class="text-sm">授予：<span class="text-white">中铁某某建设集团有限公司</span></p>
+                            <p class="text-sm mt-2 text-green-400 data-font text-2xl">累计减排 4,200 tCO2e</p>
+                        </div>
+                        <div class="flex justify-between items-end">
+                            <img src="https://api.qrserver.com/v1/create-qr-code/?size=80x80&data=VERIFIED-001" class="w-16 h-16 opacity-70 grayscale contrast-125">
+                            <div class="text-right">
+                                <p class="text-[10px] text-gray-600">签发机构：绿采标研</p>
+                                <p class="text-[10px] text-gray-600 data-font">DATE: 2023-11-20</p>
+                            </div>
+                        </div>
+                    </div>
+                    <button class="w-full py-3 bg-gray-800 text-xs mt-2 hover:bg-gray-700 transition">下载 PDF 电子版 (带数字签名)</button>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- 配置浮层 (初始化用) -->
+    <div id="config-panel" class="fixed bottom-4 right-4 text-[10px] text-gray-600 bg-black/80 p-2 border border-gray-800">
+        SUPABASE: <span id="sync-status">未连接</span>
+        <button onclick="showConfig()" class="ml-2 underline">配置码</button>
+    </div>
+
+    <script>
+        let supabaseClient = null;
+
+        // 切换标签页逻辑
+        function switchTab(tabName) {
+            ['dashboard', 'input', 'cert'].forEach(t => {
+                document.getElementById(`tab-${t}`).classList.add('hidden');
+            });
+            document.getElementById(`tab-${tabName}`).classList.remove('hidden');
         }
 
-        const root = ReactDOM.createRoot(document.getElementById('root'));
-        root.render(<App />);
+        // 核心计算逻辑 (PRD V1.0)
+        function calculate() {
+            const pb = document.getElementById('p-base').value || 0;
+            const pa = document.getElementById('p-actual').value || 0;
+            const h = document.getElementById('hours').value || 0;
+            const result = (pb - pa) * h;
+            document.getElementById('calc-result').innerText = result.toLocaleString(undefined, {minimumFractionDigits: 2});
+            return result;
+        }
+
+        // 监听输入
+        ['p-base', 'p-actual', 'hours'].forEach(id => {
+            document.getElementById(id).addEventListener('input', calculate);
+        });
+
+        // Supabase 同步逻辑
+        async function saveToCloud() {
+            const url = localStorage.getItem('sb-url');
+            const key = localStorage.getItem('sb-key');
+            const result = calculate();
+
+            if (!url || !key) {
+                alert("⚠️ 请先在右下角配置 Supabase 密钥");
+                return;
+            }
+
+            const { createClient } = supabase;
+            const supabaseClient = createClient(url, key);
+
+            const { data, error } = await supabaseClient
+                .from('records')
+                .insert([{ energy_saved: result, type: 'energy_recovery', timestamp: new Date() }]);
+
+            if (error) alert("同步失败: " + error.message);
+            else alert("✅ 数据已通过加密通道存入 Supabase 节点！");
+        }
+
+        function showConfig() {
+            const url = prompt("Supabase Project URL:");
+            const key = prompt("Supabase Anon Key:");
+            if(url && key) {
+                localStorage.setItem('sb-url', url);
+                localStorage.setItem('sb-key', key);
+                document.getElementById('sync-status').innerText = "已就绪";
+            }
+        }
+        
+        // 初始化检查
+        if(localStorage.getItem('sb-url')) document.getElementById('sync-status').innerText = "已就绪";
     </script>
 </body>
 </html>
